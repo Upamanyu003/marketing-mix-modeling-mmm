@@ -1,45 +1,39 @@
-# Marketing Mix Modelling (MMM) Project
+# Marketing Mix Modelling
 
-This repository contains a complete implementation of a **Marketing Mix Model (MMM)** developed using real-world datasets. The objective of this project is to measure the impact of various advertising channels on sales, model diminishing returns, and optimize marketing budget allocation using data-driven techniques.
+A reproducible case study of daily sales forecasting, media response, and fixed-budget scenario analysis. The workbook covers 2,613 daily observations for one TV manufacturer from January 2010 to February 2017. The original data source, expense units, and collection method have not been independently verified.
 
-##  Project Highlights
+## Run the project
 
-- **Adstock Transformation** – models carry-over effects of ads
-- **Hill Saturation Function** – captures diminishing marketing returns
-- **Ridge Regression** – resolves multicollinearity between channels
-- **ROI Computation** – measures profitability of each channel
-- **Linear Optimization** – reallocates budgets to maximize sales
+Use Python 3.12 from the repository directory. Install the analysis dependencies and open [MMM.ipynb](MMM.ipynb) in JupyterLab. Run all cells in order.
 
-##  Model Performance
+```sh
+python -m pip install -r requirements.txt jupyterlab
+python -m jupyterlab MMM.ipynb
+```
 
-- **Train R²:** 0.93  
-- **Test R²:** 0.70  
-The model generalises well, demonstrating strong predictive power.
+Run the regression tests with `python -m unittest -v`. The tests check that the model uses training-only media scales, adstock respects time order, scenario estimates match direct predictions, and the solver preserves the fixed budget.
 
-## Key Insights
+## Historical backtest
 
-| Channel      | ROI      | Recommendation          |
-|-------------|----------|-------------------------|
-| Radio       | 62.9x    | Strong – increase spend |
-| TV          | 38.1x    | Effective – maintain    |
-| Internet    | 0.78x    | Near break-even – refine|
-| SMS         | -175x    | Destroying value – stop |
-| Newspaper   | -3068x   | Extremely wasteful      |
+The first 80% of observations are used for development. Four expanding folds select the Ridge penalty and, for the media models, the shared adstock decay and Hill parameters. Each fit uses only its training period to estimate media scales and standardize features. Gaps and duplicate dates are rejected. The final 523 days, from 22 September 2015 to 25 February 2017, serve as a retrospective holdout. This period was already examined during the project audit.
 
-**Conclusion:** Media budget should be shifted from SMS and Newspaper to Radio and TV to maximise incremental sales.
+| Task | Model | Holdout RMSE | Holdout R² |
+| --- | --- | ---: | ---: |
+| One-day forecast | Repeat yesterday's sales | $235,959 | 0.882 |
+| One-day forecast | Repeat sales from one week earlier | $450,495 | 0.568 |
+| One-day forecast | Ridge with controls and lagged sales | $494,818 | 0.479 |
+| One-day forecast | Ridge with controls, lagged sales and media | $495,607 | 0.477 |
+| Conditional planning | Repeat the last observed week from the cutoff | $1,525,458 | −3.952 |
+| Conditional planning | Ridge with calendar and business controls | $2,188,619 | −9.193 |
+| Conditional planning | Ridge with controls and media | $2,187,581 | −9.183 |
 
-##  Tech Stack
+The one-day models use actual sales through the previous day. Ridge also relies on the current day's observed inputs. Planning models receive observed spend, price and economic controls for the historical period, with no sales from inside that period. The planning MMM underperformed the controls-only model in forward development validation. It also trailed the fixed-origin baseline on the holdout. Development validation selected zero adstock decay for this workbook.
 
-- Python (NumPy, Pandas, scikit-learn)
-- PuLP (linear programming)
-- Google Colab
-- Matplotlib / Seaborn
+## Media returns and budget scenarios
 
-##  Project Conclusion
+- **Channel identification.** TV and Newspaper spend have a development-period correlation of 0.988. The model pools them and the scenario scales both together while preserving their historical daily mix. The model does not estimate separate TV and Newspaper returns.
+- **Channel returns.** The notebook compares predicted revenue at observed spend with predicted revenue when a channel's in-period spend is set to zero, keeping earlier carryover and other features fixed. The reported ratio is model-implied sales revenue per unit of spend (ROAS), assuming comparable currency units. Zero spend is an extrapolation. The notebook also reports the revenue change per additional spend unit under a +1% scenario. Assessing profit requires margin data.
+- **Fixed-budget scenario.** The solver compares allocations within ±20% of each channel's historical spend and recalculates the adstock and saturation responses. It preserves the total budget and each channel's relative timing. It reports an exploratory scenario rather than a live budget recommendation.
+- **Evidence limits.** Estimated local returns for the TV/Newspaper bundle, Radio and SMS change sign across development windows. This one observational series provides no independent calibration for causal incrementality. Budget decisions would require a stronger backtest and independent evidence, such as a spend experiment.
 
-This project demonstrates how data-driven Marketing Mix Modelling (MMM) can quantify the true impact of advertising channels on business performance. By incorporating **Adstock transformation** to capture carry-over advertising effects, **Hill saturation** to model diminishing returns, and **Ridge Regression** to address multicollinearity, the model achieved strong predictive power (Train R²: 0.93, Test R²: 0.70).
-
-The results revealed that **Radio and TV** are high-return channels, with ROIs of **62.9x** and **38.1x**, respectively, while **Newspaper** and **SMS** campaigns produce negative returns, resulting in a loss of value. A linear programming optimisation model reallocated the same historical budget toward profitable channels, resulting in a substantial increase in projected incremental sales without increasing total spend.
-
-This end-to-end analytics solution demonstrates how advanced statistical modelling and optimisation techniques can be used not only to measure marketing effectiveness but also to drive actionable business decisions. The methodology is scalable and can be deployed for annual planning, media mix experimentation, and performance forecasting in real-world marketing environments.
-
+The conditional scenarios use the definitions of historical and marginal returns outlined in [Google Meridian's guide to media response curves](https://developers.google.com/meridian/docs/post-modeling/roi-mroi-response-curves).
